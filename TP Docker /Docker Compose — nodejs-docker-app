@@ -1,0 +1,65 @@
+Avec Docker seul (partie 1 à 5)
+bash
+docker build -t nodejs-docker-app:1.0 .
+docker run -d -p 3000:3000 --name nodejs-app nodejs-docker-app:1.0
+
+Application disponible sur http://localhost:3000.
+
+Avec Docker Compose (partie 6)
+bash
+docker compose up -d --build
+http://localhost:3000 : message de bienvenue
+http://localhost:3000/visits : enregistre une visite dans MongoDB et renvoie le total
+
+Arrêt de la stack :
+
+bash
+docker compose down        # conserve les données (volume)
+docker compose down -v     # supprime aussi le volume
+Réponses aux questions du TP
+Partie 1 — Que disent le client, le daemon et Docker Hub ?
+Client Docker : l'outil en ligne de commande (docker). Il envoie les ordres de l'utilisateur au daemon.
+Daemon Docker : le service en arrière-plan qui fait le vrai travail : télécharger les images, créer et exécuter les conteneurs.
+Docker Hub : le registre public d'images. Le daemon y télécharge l'image hello-world si elle n'existe pas en local.
+Partie 3 — Pourquoi copier package*.json et lancer npm install avant le reste du code ?
+
+Chaque instruction du Dockerfile crée une couche mise en cache. Les dépendances changent rarement alors que le code change souvent. En copiant d'abord package*.json, la couche npm install est réutilisée (CACHED) tant que les dépendances ne changent pas : seul COPY . . est refait après une modification du code. Le build est donc beaucoup plus rapide.
+
+Partie 4 — Que signifie -p 3000:3000 ?
+
+Le format est -p <port_hôte>:<port_conteneur> : le premier nombre est le port de la machine hôte, le second celui du conteneur. Pour accéder à l'application sur le port 8080 de l'hôte : -p 8080:3000, puis http://localhost:8080.
+
+Partie 5 — Différence entre Docker Hub et GitHub ?
+Docker Hub héberge des images Docker (registre de conteneurs) : docker push / docker pull.
+GitHub héberge du code source versionné avec Git (dépôts, branches, Pull Requests, CI).
+Partie 6 — depends_on garantit-il que MongoDB est prêt ?
+
+Non. depends_on ne garantit que l'ordre de démarrage : le conteneur mongo est lancé avant app, mais MongoDB peut ne pas encore accepter de connexions. Si ce n'est pas le cas, les logs de app affichent Erreur de connexion MongoDB : ... (par exemple ECONNREFUSED) puis le processus s'arrête avec process.exit(1), et le conteneur app passe à l'état Exited.
+
+Solutions : ajouter un healthcheck sur mongo avec depends_on: condition: service_healthy, et/ou restart: on-failure sur app.
+
+Persistance des données
+Après docker compose down puis up -d : le compteur de /visits reprend là où il s'était arrêté, car le volume mongodb-data est conservé.
+Après docker compose down -v puis up -d : le compteur repart à 1, car le volume (et donc les données) a été supprimé.
+Réseaux et volumes créés par Compose
+
+Compose préfixe les noms par celui du projet (le nom du dossier) :
+
+Réseau : nodejs-docker-app_default
+Volume : nodejs-docker-app_mongodb-data
+Questions de synthèse
+1. Différence entre une machine virtuelle et un conteneur ?
+
+Une machine virtuelle embarque un système d'exploitation complet (noyau inclus) et s'exécute sur un hyperviseur : elle est lourde (Go), lente à démarrer et fortement isolée. Un conteneur partage le noyau de l'hôte et n'embarque que l'application et ses dépendances : il est léger (Mo), démarre en quelques secondes et consomme peu de ressources, avec une isolation par processus (namespaces, cgroups).
+
+2. Différence entre une image et un conteneur ?
+
+Une image est un modèle en lecture seule, composé de couches, qui décrit l'application et son environnement. Un conteneur est une instance en cours d'exécution (ou arrêtée) d'une image, avec sa propre couche inscriptible. À partir d'une même image, on peut lancer plusieurs conteneurs (analogie : classe et objet).
+
+3. À quoi sert le fichier .dockerignore ?
+
+Il liste les fichiers et dossiers à exclure du contexte de build (node_modules, .git, .env, logs...). Cela accélère le build, réduit la taille de l'image, évite d'écraser les dépendances installées dans l'image par celles de la machine hôte et empêche de copier des secrets.
+
+4. Qu'apporte Docker Compose par rapport à plusieurs docker run ?
+
+Docker Compose décrit toute l'application multi-conteneurs dans un seul fichier déclaratif et versionnable, et la pilote avec une seule commande (up, down, logs...). Il crée automatiquement le réseau (les services se joignent par leur nom), gère les volumes, les variables d'environnement et l'ordre de démarrage, ce qui rend l'environnement reproductible et partageable, au lieu d'enchaîner des commandes docker run longues et sujettes aux erreurs.

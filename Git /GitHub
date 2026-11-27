@@ -1,0 +1,47 @@
+Partie 1 — Clé publique et clé privée ?
+
+La clé privée reste secrète sur ma machine et ne doit jamais être partagée : elle prouve mon identité. La clé publique peut être diffusée : elle sert à vérifier cette preuve. C'est la clé publique (fichier .pub) que l'on ajoute à GitHub, dans Settings → SSH and GPG keys.
+
+Partie 4 — Annuler une fusion en cours ?
+bash
+git merge --abort
+
+Cette commande annule la fusion en cours (en conflit) et ramène le dépôt à l'état d'avant git merge.
+
+Partie 4 — Marqueurs de conflit
+<<<<<<< HEAD
+Titre version MAIN
+=======
+Titre version FONCTIONNALITE
+>>>>>>> ma-fonctionnalite
+<<<<<<< HEAD → ======= : version de la branche courante (main).
+======= → >>>>>>> ma-fonctionnalite : version de la branche fusionnée.
+
+Pour résoudre : choisir (ou combiner) le contenu final, supprimer les trois marqueurs, puis git add index.html et git commit.
+
+Partie 5.2 — Que dit GitHub sur la PR n°2 ?
+
+GitHub affiche « This branch has conflicts that must be resolved » (avec le fichier index.html en cause). Le bouton Merge pull request n'est pas disponible tant que le conflit n'est pas résolu.
+
+Questions de synthèse
+1. Zone de travail, index (staging) et commit ?
+Zone de travail (working directory) : les fichiers tels qu'ils sont sur le disque, avec les modifications en cours.
+Index (staging area) : zone intermédiaire où l'on prépare le prochain commit avec git add.
+Commit : un instantané enregistré de manière permanente dans l'historique du dépôt local, avec auteur, date et message.
+2. Différence entre Git et GitHub ?
+
+Git est le logiciel de gestion de versions décentralisé, qui fonctionne en local. GitHub est une plateforme en ligne qui héberge des dépôts Git et ajoute des outils de collaboration : Pull Requests, issues, revues de code, Actions, gestion des accès.
+
+3. Pourquoi une Pull Request plutôt qu'un push direct sur main ?
+
+La PR permet de relire et discuter les changements avant qu'ils n'atteignent main, de lancer des tests automatiques (CI), de garder une trace documentée (quoi, pourquoi, comment tester) et de protéger main contre les erreurs. main reste ainsi stable et déployable.
+
+4. Quand un conflit apparaît-il, et pourquoi Git ne peut-il pas le résoudre seul ?
+
+Un conflit apparaît quand deux branches modifient différemment la même zone d'un même fichier (ou quand l'une supprime un fichier que l'autre modifie). Git sait fusionner automatiquement des modifications situées à des endroits différents, mais ici il ne peut pas savoir quelle version est la bonne : le choix dépend du sens métier. Il demande donc une décision humaine.
+
+5. Récupérer sans fusionner ou en fusionnant ?
+git fetch : télécharge les nouveaux commits distants et met à jour les branches de suivi (origin/main) sans toucher à la branche locale ni à la zone de travail.
+git pull : fait un fetch puis fusionne (merge) automatiquement dans la branche courante.
+
+fetch permet d'inspecter les changements avant de les intégrer.

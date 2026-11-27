@@ -1,0 +1,65 @@
+Lancer l'application en local
+bash
+npm install
+npm start
+
+Application disponible sur http://localhost:3000.
+
+Pipeline CI/CD
+
+Le workflow CI/CD se déclenche sur push et pull_request vers main. Il contient 4 jobs de 3 steps (checkout, ls, echo) :
+
+job-1 ──► job-2 ──┐
+   │              ├──► job-4
+   └────► job-3 ──┘
+Job	needs
+job-1	—
+job-2	job-1
+job-3	job-1
+job-4	job-2 et job-3
+
+Historique des exécutions :
+
+#	Commit	Résultat
+1	ci: add job-1	Succès
+2	ci: add job-2, job-3 and job-4	Succès
+3	test: break job-3	Échec (job-3 en échec, job-4 ignoré)
+4	fix	Succès
+Réponses aux questions du TP
+Partie 1 — CI, livraison continue et déploiement continu ?
+Intégration continue (CI) : à chaque modification, le code est automatiquement intégré, construit et testé pour détecter rapidement les erreurs.
+Livraison continue (Continuous Delivery) : le code validé est automatiquement préparé et livrable à tout moment, mais la mise en production reste une décision manuelle.
+Déploiement continu (Continuous Deployment) : chaque modification qui passe tous les tests est déployée automatiquement en production, sans intervention humaine.
+Partie 3 — Pourquoi versionner package-lock.json mais pas node_modules ?
+
+node_modules est volumineux, généré automatiquement par npm install et dépend de la machine : il se reconstruit à partir des fichiers de dépendances. package-lock.json fige les versions exactes de toutes les dépendances (directes et transitives), ce qui garantit que chaque développeur et chaque runner CI installe exactement les mêmes versions : builds reproductibles.
+
+Partie 4 — Que se passe-t-il sans la step 1 (actions/checkout) ?
+
+La step 2 (ls) n'affiche rien : le répertoire de travail est vide. Le runner est une machine virtuelle neuve, qui ne contient pas le code du dépôt. actions/checkout clone le dépôt sur le runner ; sans lui, il n'y a aucun fichier à lister.
+
+Partie 5 — Pourquoi chaque job refait-il le checkout ?
+
+Chaque job s'exécute sur son propre runner, une machine virtuelle neuve et isolée. Les fichiers d'un job ne sont pas partagés avec les autres (sauf via des artefacts ou du cache). Chaque job doit donc récupérer le code lui-même.
+
+Partie 6 — Pourquoi job-2 réussit-il alors que job-4 est ignoré (run #3) ?
+
+job-2 ne dépend que de job-1, qui a réussi : il s'exécute normalement, en parallèle de job-3, et n'est pas affecté par l'échec de job-3. job-4 déclare needs: [job-2, job-3] : comme job-3 a échoué, la condition n'est pas remplie et job-4 est ignoré (skipped). C'est le comportement attendu d'un pipeline : la chaîne s'arrête quand une étape échoue. Dans le job en échec, lss renvoie command not found avec le code de sortie 127.
+
+Questions de synthèse
+1. Workflow, job, step et runner ?
+Workflow : fichier YAML dans .github/workflows/ qui décrit le pipeline automatisé.
+Job : ensemble de steps exécutées sur une même machine. Les jobs sont parallèles par défaut.
+Step : une étape d'un job, soit une action existante (uses), soit une commande shell (run).
+Runner : machine virtuelle fournie par GitHub (par exemple ubuntu-latest) qui exécute un job.
+2. Différence entre uses et run ?
+
+uses exécute une action réutilisable existante (par exemple actions/checkout@v4). run exécute une commande shell écrite directement dans le workflow (par exemple ls ou npm test).
+
+3. À quoi sert needs ? Que font les jobs qui n'en déclarent pas ?
+
+needs indique qu'un job attend la réussite d'un ou plusieurs autres jobs avant de démarrer, ce qui construit un graphe de dépendances (si un job requis échoue, le job dépendant est ignoré). Les jobs sans needs démarrent tous en parallèle, dès le début du workflow.
+
+4. Pourquoi déclencher le pipeline sur pull_request en plus de push ?
+
+push teste le code une fois poussé sur une branche. pull_request teste la proposition de fusion avant qu'elle n'atteigne main (y compris les PR venant de forks) et affiche le statut directement dans la PR : le relecteur sait si le changement casse quelque chose avant de fusionner. On détecte ainsi les erreurs plus tôt et on protège main.
